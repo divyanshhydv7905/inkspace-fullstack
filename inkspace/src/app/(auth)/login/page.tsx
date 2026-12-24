@@ -42,7 +42,7 @@ export default async function LoginPage(props: {
         {error && (
           <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded">
             {error === "CredentialsSignin"
-              ? "Invalid email or password. Agar admin account nahi banaya hai toh terminal me 'npm run admin:bootstrap' chalayein."
+              ? "Invalid email or password."
               : error === "AccountSuspended"
               ? "This account has been suspended."
               : "Authentication failed. Please verify your credentials."}

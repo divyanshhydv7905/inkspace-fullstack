@@ -41,6 +41,11 @@ export function TiptapEditorialEditor({
   const [excerpt, setExcerpt] = useState(initialExcerpt);
   const [coverImageUrl, setCoverImageUrl] = useState(initialCoverImageUrl);
   const [status, setStatus] = useState(initialStatus);
+  const [seoTitle, setSeoTitle] = useState("");
+  const [seoDescription, setSeoDescription] = useState("");
+  const [primaryKeyword, setPrimaryKeyword] = useState("");
+  const [generatingSeo, setGeneratingSeo] = useState(false);
+
   const [saveState, setSaveState] = useState<"IDLE" | "SAVING" | "SAVED" | "ERROR">("IDLE");
   const [lastUpdatedAt, setLastUpdatedAt] = useState<string | undefined>(undefined);
   const [submitting, setSubmitting] = useState(false);
@@ -70,12 +75,15 @@ export function TiptapEditorialEditor({
       const response = await fetch(endpoint, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+                body: JSON.stringify({
           title,
           subtitle,
           slug: slug || undefined,
           excerpt,
           coverImageUrl: coverImageUrl.trim() || null,
+          seoTitle: seoTitle.trim() || null,
+          seoDescription: seoDescription.trim() || null,
+          primaryKeyword: primaryKeyword.trim() || null,
           contentJson: editor.getJSON(),
           contentHtml: editor.getHTML(),
           clientUpdatedAt: lastUpdatedAt,
@@ -109,8 +117,7 @@ export function TiptapEditorialEditor({
     } finally {
       isSavingRef.current = false;
     }
-  }, [editor, title, subtitle, slug, excerpt, coverImageUrl, lastUpdatedAt, onSaved]);
-
+    }, [editor, title, subtitle, slug, excerpt, coverImageUrl, seoTitle, seoDescription, primaryKeyword, lastUpdatedAt, onSaved]);
   useEffect(() => {
     const timer = setTimeout(() => {
       if (title.trim().length >= 3) {
@@ -127,6 +134,41 @@ export function TiptapEditorialEditor({
       editor?.chain().focus().setImage({ src: url.trim() }).run();
     }
   };
+    const handleGenerateSeo = async () => {
+    if (title.trim().length < 3) {
+      setNotice({ text: "Pehle kam se kam 3 letters ka Headline likhein.", type: "error" });
+      return;
+    }
+    setGeneratingSeo(true);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/ai/seo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title,
+          subtitle,
+          contentHtml: editor?.getHTML() || "",
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setNotice({ text: data.error || "SEO generate nahi ho paya.", type: "error" });
+        return;
+      }
+      setSeoTitle(data.seoTitle || "");
+      setSeoDescription(data.seoDescription || "");
+      setPrimaryKeyword(data.primaryKeyword || "");
+      if (data.suggestedSlug) setSlug(data.suggestedSlug);
+      if (data.excerpt) setExcerpt(data.excerpt);
+      setNotice({ text: "✨ Gemini ne SEO metadata, slug aur excerpt fill kar diya!", type: "success" });
+    } catch {
+      setNotice({ text: "Network error while calling AI SEO.", type: "error" });
+    } finally {
+      setGeneratingSeo(false);
+    }
+  };
+
 
   async function handleSubmitForReview() {
     setSubmitting(true);
@@ -289,7 +331,47 @@ export function TiptapEditorialEditor({
             placeholder="Short summary excerpt..."
             className="text-xs px-3 py-2 border border-[#E9E6E0] rounded bg-[#FAF9F6]"
           />
+
         </div>
+                <div className="p-4 bg-[#FAF9F6] border border-[#E9E6E0] rounded-md space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] uppercase tracking-wider text-[#77736E] font-semibold">
+              AI SEO Metadata
+            </span>
+            <button
+              type="button"
+              disabled={generatingSeo}
+              onClick={handleGenerateSeo}
+              className="px-3 py-1 bg-[#2D4A3E] text-white text-xs font-medium rounded hover:bg-[#233a31] disabled:opacity-50"
+            >
+              {generatingSeo ? "Generating..." : "✨ Generate SEO with AI"}
+            </button>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <input
+              type="text"
+              value={seoTitle}
+              onChange={(e) => setSeoTitle(e.target.value)}
+              placeholder="SEO Title (under 65 chars)"
+              className="text-xs px-3 py-2 border border-[#E9E6E0] rounded bg-white"
+            />
+            <input
+              type="text"
+              value={primaryKeyword}
+              onChange={(e) => setPrimaryKeyword(e.target.value)}
+              placeholder="Primary Focus Keyword"
+              className="text-xs px-3 py-2 border border-[#E9E6E0] rounded bg-white"
+            />
+          </div>
+          <textarea
+            rows={2}
+            value={seoDescription}
+            onChange={(e) => setSeoDescription(e.target.value)}
+            placeholder="Meta Description (120-155 chars)"
+            className="w-full text-xs px-3 py-2 border border-[#E9E6E0] rounded bg-white"
+          />
+        </div>
+
       </div>
 
       <div className="prose max-w-none min-h-[360px] pt-4 border-t border-[#E9E6E0]">
